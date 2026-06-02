@@ -2,47 +2,67 @@
 import { useRef, useState, useEffect } from 'react';
 import { toPng } from 'html-to-image';
 import { QRCodeSVG } from 'qrcode.react';
-import { supabase } from '@/lib/supabase'; // PASTIKAN IMPORT SUPABASE INI ADA
+import { supabase } from '@/lib/supabase';
 
-// Pattern "Subtle Cubes" versi Base64 (Aman dari CORS)
 const PATTERN_BG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAIklEQVQIW2NkQAKrVq36zwjjgzjwq1ev/s+IImZnZ4eoBwAwqhF7h9rM1gAAAABJRU5ErkJggg==";
 
 export default function ShareCardModal({ isOpen, onClose, user, waifu, progress, rank, status }: any) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
-  const [isSharingFB, setIsSharingFB] = useState(false); // STATE BARU UNTUK FB
+  const [isSharingFB, setIsSharingFB] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
   
-  // State Base64
   const [base64Images, setBase64Images] = useState({ bg: '', waifu: '', user: '' });
   const [isReady, setIsReady] = useState(false);
 
-  // Data
   const referralLink = typeof window !== 'undefined' ? `${window.location.origin}/?ref=${user?.username}` : '';
   const accent = waifu?.theme_color || '#ec4899';
   const userName = user?.name || user?.username || 'ANONIM';
   
-  // URL Gambar
   const bgUrl = waifu?.background_image || waifu?.image_url?.[0];
   const waifuUrl = waifu?.image_url?.[0];
   const userUrl = user?.avatar_url;
   const serialNumber = `${waifu?.id?.substring(0, 4)}-${user?.id?.substring(0, 4)}-${new Date().getFullYear()}`;
 
-  // --- 1. CONVERT KE BASE64 (Supaya tidak kena CORS saat download) ---
+  // --- 1. CONVERT KE BASE64 (DIPERBAIKI UNTUK MENGATASI FAILED TO FETCH) ---
   const convertToBase64 = async (url: string) => {
-    if (!url) return '';
+    if (!url || typeof url !== 'string') return '';
+    
+    // Jika sudah base64, tidak perlu konversi
+    if (url.startsWith('data:')) return url;
+
     try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('Network response was not ok');
+        // Upaya 1: Fetch langsung (Cepat & Bagus untuk Supabase/CORS-enabled)
+        const res = await fetch(url, { method: 'GET' });
+        if (!res.ok) throw new Error('Direct fetch failed');
         const blob = await res.blob();
-        return new Promise<string>((resolve) => {
+        return await new Promise<string>((resolve) => {
             const reader = new FileReader();
             reader.onloadend = () => resolve(reader.result as string);
             reader.readAsDataURL(blob);
         });
     } catch (e) {
-        console.warn("Gagal load gambar:", url);
-        return ''; 
+        // Upaya 2: Menggunakan Proxy (Untuk Link Eksternal yang kena CORS)
+        console.warn("Mencoba mengambil gambar via Proxy:", url);
+        try {
+            // Kita gunakan proxy alternative jika allorigins bermasalah
+            const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+            const res = await fetch(proxyUrl);
+            if (!res.ok) throw new Error('Proxy fetch failed');
+            const blob = await res.blob();
+            return await new Promise<string>((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result as string);
+                reader.readAsDataURL(blob);
+            });
+        } catch (proxyError) {
+            console.error("Semua metode pengambilan gambar gagal:", proxyError);
+            
+            // Fallback Terakhir: Gunakan URL asli. 
+            // Gambar mungkin muncul di layar tapi kemungkinan besar akan gagal saat toPng (download).
+            // Ini mencegah fungsi prepareImages berhenti total (stuck).
+            return url; 
+        }
     }
   };
 
@@ -50,13 +70,18 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
     if (isOpen) {
         setIsReady(false);
         const prepareImages = async () => {
-            const [bg, w, u] = await Promise.all([
-                convertToBase64(bgUrl),
-                convertToBase64(waifuUrl),
-                convertToBase64(userUrl)
-            ]);
-            setBase64Images({ bg, waifu: w, user: u });
-            setIsReady(true);
+            try {
+                const [bg, w, u] = await Promise.all([
+                    convertToBase64(bgUrl),
+                    convertToBase64(waifuUrl),
+                    convertToBase64(userUrl)
+                ]);
+                setBase64Images({ bg, waifu: w, user: u });
+            } catch (err) {
+                console.error("Gagal menyiapkan gambar kartu:", err);
+            } finally {
+                setIsReady(true);
+            }
         };
         prepareImages();
     }
@@ -87,13 +112,13 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
 
     } catch (err: any) {
       console.error("Error Detail:", err);
-      alert("Gagal menyimpan. Coba refresh halaman.");
+      alert("Gagal menyimpan gambar. Pastikan koneksi stabil atau coba gunakan link gambar lain.");
     } finally {
       setLoading(false);
     }
   };
 
-  // --- 3. FUNGSI SHARE FACEBOOK (DIPERBAIKI) ---
+  // --- 3. FUNGSI SHARE FACEBOOK ---
   const handleShareFB = async () => {
     if (!cardRef.current || !isReady) return;
     setIsSharingFB(true);
@@ -101,7 +126,6 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
     try {
       await new Promise(resolve => setTimeout(resolve, 500));
 
-      // 1. Buat gambar pakai toPng (Sama persis seperti fitur Download)
       const dataUrl = await toPng(cardRef.current, {
         cacheBust: false,
         pixelRatio: 2,
@@ -109,10 +133,8 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
         skipFonts: true,
       });
 
-      // 2. Ubah base64 dataUrl menjadi File Blob
       const blob = await (await fetch(dataUrl)).blob();
 
-      // 3. Generate nama unik & Upload ke Supabase
       const uniqueId = `card_${Date.now()}_${Math.random().toString(36).substring(7)}`;
       const fileName = `${uniqueId}.png`;
 
@@ -122,15 +144,11 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
 
       if (error) throw error;
 
-      // 4. DAPATKAN PUBLIC URL DARI GAMBAR YANG BARU DIUPLOAD
-      // Ini kunci agar Facebook bisa menampilkan preview gambar kartunya
       const { data: publicUrlData } = supabase.storage
         .from('share-cards')
         .getPublicUrl(fileName);
         
       const shareUrl = publicUrlData.publicUrl;
-
-      // 5. Buka Dialog Share Facebook dengan link gambar tersebut
       const fbShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
       
       window.open(fbShareUrl, 'facebook-share-dialog', 'width=600,height=400');
@@ -155,7 +173,6 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
             className={`relative w-full bg-slate-50 overflow-hidden shadow-2xl text-slate-900 border-[6px] border-double transition-all duration-500 ${isPortrait ? 'aspect-[9/16] rounded-[2rem]' : 'aspect-[1.58/1] rounded-2xl'}`}
             style={{ borderColor: accent, backgroundColor: '#f8fafc' }}
         >
-            {/* 1. BACKGROUND LAYER */}
             <div className="absolute inset-0 z-0">
                 <div className="absolute inset-0 opacity-20" style={{ backgroundImage: `url(${PATTERN_BG})` }}></div>
                 {base64Images.bg && (
@@ -166,7 +183,6 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
                 <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(255,255,255,0.9), rgba(255,255,255,0.95))' }}></div>
             </div>
 
-            {/* 2. HEADER RESMI */}
             <div className="absolute top-0 left-0 w-full z-20 h-16 flex items-center justify-between px-6 border-b-2 border-slate-200" style={{ background: `linear-gradient(90deg, ${accent}20, transparent)` }}>
                 <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-white font-bold text-xs border border-white">PAK</div>
@@ -183,25 +199,19 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
                 )}
             </div>
 
-            {/* 3. KONTEN UTAMA */}
             <div className="relative z-10 w-full h-full pt-16 pb-4">
-            
-                {/* === LAYOUT HORIZONTAL (LANDSCAPE) === */}
                 {!isPortrait && (
                     <div className="p-6 flex gap-6 h-full items-center">
                         <div className="w-1/3 flex flex-col items-center justify-center relative">
                             <div className="w-20 h-20 rounded-full border-4 shadow-lg overflow-hidden relative z-20 bg-white" style={{ borderColor: accent }}>
                                 {base64Images.waifu ? <img src={base64Images.waifu} className="w-full h-full object-cover" alt="" /> : <div className="bg-slate-200 w-full h-full"/>}
                             </div>
-                            
                             <div className="h-8 w-1 -my-1 relative z-10" style={{ background: 'linear-gradient(to bottom, #f472b6, #db2777)' }}></div>
                             <div className="absolute top-[50%] left-[50%] -translate-x-1/2 -translate-y-1/2 text-pink-500 text-xl z-30 drop-shadow-md animate-pulse">❤️</div>
-                            
                             <div className="w-16 h-16 rounded-full border-4 border-slate-200 shadow-lg overflow-hidden relative z-20 bg-slate-100">
                                 {base64Images.user ? <img src={base64Images.user} className="w-full h-full object-cover" alt="" /> : <div className="w-full h-full flex items-center justify-center text-xl">👤</div>}
                             </div>
-                            
-                            <div className="mt-2 px-3 py-1 shadow-lg rounded-full text-white text-[8px] font-black tracking-widest uppercase shadow-md" style={{ backgroundColor: accent }}>
+                            <div className="mt-2 px-3 py-1 shadow-lg rounded-full text-white text-[8px] font-black tracking-widest uppercase" style={{ backgroundColor: accent }}>
                                <p className="shadow-lg">Berlaku Seumur Hidup</p>
                             </div>
                         </div>
@@ -237,7 +247,6 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
                     </div>
                 )}
 
-                {/* === LAYOUT VERTIKAL (PORTRAIT - STORY MODE) === */}
                 {isPortrait && (
                     <div className="p-6 h-full flex flex-col justify-between items-center text-center">
                         <div className="flex flex-col items-center w-full mt-4">
@@ -294,7 +303,6 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
             <div className="absolute bottom-0 left-0 w-full h-3" style={{ backgroundColor: accent }}></div>
         </div>
 
-        {/* --- NAVIGASI MODE --- */}
         <div className="flex bg-neutral-900/50 backdrop-blur-md p-1.5 rounded-2xl mt-6 border border-white/10 w-full shadow-2xl relative z-50">
             <button onClick={() => setIsPortrait(false)} className={`flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${!isPortrait ? 'bg-white text-black shadow-lg' : 'text-neutral-500 hover:text-white'}`}>
                 💳 Horizontal
@@ -304,7 +312,6 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
             </button>
         </div>
 
-        {/* --- TOMBOL AKSI --- */}
         <div className="mt-4 flex gap-2 md:gap-3 w-full">
             <button onClick={onClose} className="flex-[0.8] py-4 bg-neutral-800 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-neutral-700 transition-colors">
                 Tutup
@@ -319,7 +326,6 @@ export default function ShareCardModal({ isOpen, onClose, user, waifu, progress,
                 {loading ? 'MEMPROSES...' : !isReady ? 'MEMUAT...' : '💾 SIMPAN'}
             </button>
 
-            {/* Tombol Share FB */}
             <button 
                 onClick={handleShareFB}
                 disabled={!isReady || loading || isSharingFB}

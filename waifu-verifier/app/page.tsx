@@ -368,22 +368,22 @@ export default function Home() {
                 </div>
                 
                 {/* UPDATE 2 & 3: Navigasi Baru */}
-                <div className="flex flex-wrap gap-3 w-full max-w-2xl">
+                  <div className="flex flex-wrap gap-3 w-full max-w-2xl">
                     <Link href="/leaderboard" className="flex-1 md:flex-none py-4 px-6 bg-white text-black rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-neutral-200 transition-all active:scale-95 shadow-lg shadow-white/10 text-center flex items-center justify-center gap-2">
                        <span>🏆</span> Leaderboard
                     </Link>
                     
-                    <button className="flex-1 md:flex-none py-4 px-6 bg-neutral-900/50 backdrop-blur border border-white/10 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-white/10 hover:border-pink-500/50 transition-all active:scale-95 text-center flex items-center justify-center gap-2">
+                    <Link href="/requestchara" className="flex-1 md:flex-none py-4 px-6 bg-neutral-900/50 backdrop-blur border border-white/10 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-white/10 hover:border-pink-500/50 transition-all active:scale-95 text-center flex items-center justify-center gap-2">
                        <span>📩</span> Request Chara
-                    </button>
+                    </Link>
 
-                    <button className="flex-1 md:flex-none py-4 px-6 bg-neutral-900/50 backdrop-blur border border-white/10 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-white/10 hover:border-yellow-500/50 transition-all active:scale-95 text-center flex items-center justify-center gap-2">
+                    <Link href="/event" className="flex-1 md:flex-none py-4 px-6 bg-neutral-900/50 backdrop-blur border border-white/10 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-white/10 hover:border-yellow-500/50 transition-all active:scale-95 text-center flex items-center justify-center gap-2">
                        <span>🎉</span> Event Yunastore
-                    </button>
+                    </Link>
 
-                    <button className="flex-1 md:flex-none py-4 px-6 bg-neutral-900/50 backdrop-blur border border-white/10 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-white/10 hover:border-purple-500/50 transition-all active:scale-95 text-center flex items-center justify-center gap-2">
+                    <Link href="/merch" className="flex-1 md:flex-none py-4 px-6 bg-neutral-900/50 backdrop-blur border border-white/10 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-white/10 hover:border-purple-500/50 transition-all active:scale-95 text-center flex items-center justify-center gap-2">
                        <span>👕</span> Merch Yunastore
-                    </button>
+                    </Link>
                 </div>
             </div>
 

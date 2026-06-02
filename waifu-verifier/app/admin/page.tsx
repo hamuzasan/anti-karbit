@@ -53,15 +53,28 @@ export default function AdminDashboard() {
             <p className="text-gray-500 text-[10px] uppercase tracking-widest">Review user offerings.</p>
         </Link>
 
-      </div>
+
+            <Link href="/admin/merch" className="p-8 border border-neutral-800 hover:border-yellow-500 bg-neutral-900/50 hover:bg-neutral-800/50 rounded-2xl transition-all group">
+    <h2 className="text-xl font-bold mb-2 group-hover:text-yellow-400">&gt; MERCH </h2>
+    <p className="text-gray-500 text-[10px] uppercase tracking-widest">Set Home Background & App Vars.</p>
+</Link>
       
-      <Link href="/" className="mt-20 text-[10px] text-gray-600 hover:text-pink-500 transition-colors tracking-[0.3em] uppercase">
-        [ RETURN_TO_SURFACE ]
-      </Link>
+
       <Link href="/admin/settings" className="p-8 border border-neutral-800 hover:border-yellow-500 bg-neutral-900/50 hover:bg-neutral-800/50 rounded-2xl transition-all group">
     <h2 className="text-xl font-bold mb-2 group-hover:text-yellow-400">&gt; GLOBAL_CONFIG</h2>
     <p className="text-gray-500 text-[10px] uppercase tracking-widest">Set Home Background & App Vars.</p>
 </Link>
+{/* Menu Baru: Database Audit */}
+          <Link href="/admin/audit" className="p-8 border border-neutral-800 hover:border-red-500 bg-neutral-900/50 hover:bg-neutral-800/50 rounded-2xl transition-all group relative overflow-hidden">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-20 transition-opacity"><span className="text-4xl">🚨</span></div>
+              <h2 className="text-xl font-bold mb-2 text-red-500/80 group-hover:text-red-400">&gt; AUDIT_SYSTEM</h2>
+              <p className="text-gray-500 text-[10px] uppercase tracking-widest">Scan for missing quests data.</p>
+          </Link>
+                </div>
+                <Link href="/" className="mt-20 text-[10px] text-gray-600 hover:text-pink-500 transition-colors tracking-[0.3em] uppercase">
+        [ RETURN_TO_SURFACE ]
+      </Link>
+
     </div>
   );
 }
